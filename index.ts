@@ -49,6 +49,7 @@ function ObjectMapper(
     const data = readKeyValue(source, sourceKey)
     result = writeKeyValue(result, destinationKey, data, {
       src: source,
+      srcItem: source,
       srckey: sourceKey,
       destkey: destinationKey,
     })

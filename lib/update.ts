@@ -123,10 +123,15 @@ function updateObject(
     return setData(destination, key, data, context)
   }
 
+  const sourceItem = getSourceProperty(context.srcItem, name)
+  const nextContext = {
+    ...context,
+    ...(sourceItem !== undefined ? { srcItem: sourceItem } : {}),
+  }
   const current = isObject(destination) && hasOwn(destination, name)
     ? (destination as Record<string, unknown>)[name]
     : undefined
-  const value = updatePath(current, data, remaining, context)
+  const value = updatePath(current, data, remaining, nextContext)
 
   if (value === null || value === undefined) {
     return destination
@@ -146,6 +151,9 @@ function updateArray(
   context: MappingContext
 ): unknown {
   const array = Array.isArray(destination) ? destination : []
+  const sourceArray: unknown[] | null = Array.isArray(context.srcItem)
+    ? context.srcItem as unknown[]
+    : null
 
   if (key.add) {
     if (data !== null && data !== undefined) {
@@ -165,9 +173,27 @@ function updateArray(
   if (Array.isArray(data)) {
     const values = data as unknown[]
     for (let index = 0; index < values.length; index += 1) {
-      updateArrayIndex(array, index, values[index], remaining, context)
+      const itemContext = sourceArray
+        ? { ...context, srcItem: sourceArray[index] }
+        : context
+      updateArrayIndex(array, index, values[index], remaining, itemContext)
     }
     return array
+  }
+
+  if (remaining.length > 0) {
+    if (sourceArray && array.length === 0) {
+      array.length = sourceArray.length
+    }
+    if (array.length > 0) {
+      for (let index = 0; index < array.length; index += 1) {
+        const itemContext = sourceArray
+          ? { ...context, srcItem: sourceArray[index] }
+          : context
+        updateArrayIndex(array, index, data, remaining, itemContext)
+      }
+      return array
+    }
   }
 
   return updateArrayIndex(array, 0, data, remaining, context)
@@ -252,6 +278,13 @@ function isObject(value: unknown): value is object {
 /** Checks whether an object has the given own property. */
 function hasOwn(value: object, key: PropertyKey): boolean {
   return Object.prototype.hasOwnProperty.call(value, key)
+}
+
+/** Reads a property from the source item corresponding to the current destination path. */
+function getSourceProperty(sourceItem: unknown, name: string): unknown {
+  return isObject(sourceItem) && hasOwn(sourceItem, name)
+    ? (sourceItem as Record<string, unknown>)[name]
+    : undefined
 }
 
 /** Rejects property names that can traverse or modify JavaScript prototypes. */

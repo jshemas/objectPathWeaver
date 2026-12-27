@@ -26,6 +26,70 @@ test('maps array paths and supports negative source indexes', () => {
   assert.deepEqual(result, { names: ['Ada', 'Grace'], lastName: 'Grace' })
 })
 
+test('broadcasts parent array values to nested child arrays', () => {
+  const source = {
+    pedido: {
+      volumes: [
+        { registro: 'abc', itens: [{ codigo: 1 }, { codigo: 5 }, { codigo: 6 }] },
+        { registro: 'zpl', itens: [{ codigo: 3 }] },
+      ],
+    },
+  }
+  const result = ObjectMapper(source, {
+    'pedido.volumes[].registro': 'pedido.volumes[].itens[].etiqueta',
+  })
+
+  assert.deepEqual(result, {
+    pedido: {
+      volumes: [
+        {
+          itens: [
+            { etiqueta: 'abc' },
+            { etiqueta: 'abc' },
+            { etiqueta: 'abc' },
+          ],
+        },
+        { itens: [{ etiqueta: 'zpl' }] },
+      ],
+    },
+  })
+})
+
+test('broadcasts parent array values into an existing nested destination', () => {
+  const source = {
+    pedido: {
+      volumes: [
+        { registro: 'abc', itens: [{ codigo: 1 }, { codigo: 5 }, { codigo: 6 }] },
+        { registro: 'zpl', itens: [{ codigo: 3 }] },
+      ],
+    },
+  }
+  const destination = {
+    pedido: {
+      volumes: [
+        { registro: 'abc', itens: [{ codigo: 1 }, { codigo: 5 }, { codigo: 6 }] },
+        { registro: 'zpl', itens: [{ codigo: 3 }] },
+      ],
+    },
+  }
+  const result = ObjectMapper(source, destination, {
+    'pedido.volumes[].registro': 'pedido.volumes[].itens[].etiqueta',
+  })
+
+  assert.equal(result, destination)
+  assert.deepEqual(result.pedido.volumes, [
+    {
+      registro: 'abc',
+      itens: [
+        { codigo: 1, etiqueta: 'abc' },
+        { codigo: 5, etiqueta: 'abc' },
+        { codigo: 6, etiqueta: 'abc' },
+      ],
+    },
+    { registro: 'zpl', itens: [{ codigo: 3, etiqueta: 'zpl' }] },
+  ])
+})
+
 test('applies per-destination defaults and transforms without leaking options', () => {
   const result = ObjectMapper(
     { first: null, second: 'ok' },

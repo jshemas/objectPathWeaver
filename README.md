@@ -94,6 +94,27 @@ Paths use `.` between object properties.
 
 Escape a delimiter to use it as part of a property name. For example, `'user\\.name'` addresses a source property literally named `user.name`.
 
+Nested wildcards can propagate a parent array value to every item in a child array:
+
+```js
+const result = ObjectMapper(
+  {
+    orders: [
+      { label: 'first', items: [{ id: 1 }, { id: 2 }] },
+      { label: 'second', items: [{ id: 3 }] },
+    ],
+  },
+  { 'orders[].label': 'orders[].items[].label' }
+)
+
+// {
+//   orders: [
+//     { items: [{ label: 'first' }, { label: 'first' }] },
+//     { items: [{ label: 'second' }] },
+//   ],
+// }
+```
+
 An array destination specification can write the same source value to multiple paths:
 
 ```js

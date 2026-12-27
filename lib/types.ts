@@ -40,6 +40,8 @@ export type Mapping = Record<string, DestinationSpec>
 export interface MappingContext {
   /** The source object being mapped. */
   src?: unknown
+  /** The source value corresponding to the current destination path. */
+  srcItem?: unknown
   /** The source path currently being read. */
   srckey?: string
   /** The destination specification currently being applied. */
