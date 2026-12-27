@@ -357,6 +357,24 @@ const result = ObjectMapper(
 
 Transform functions receive `(value, source, destination, sourceKey, destinationKey, index)`. The destination argument is the current destination container at the point where the value is written. `index` is the current array index for values written by an array wildcard or specific index; it is `undefined` for values written outside an array.
 
+Transforms may be asynchronous. When an asynchronous transform is used, `ObjectMapper` returns a Promise that resolves to the mapped result:
+
+```js
+const result = await ObjectMapper(
+  { name: 'Ada Lovelace' },
+  {
+    name: {
+      key: 'profile.displayName',
+      transform: async (value) => value.toUpperCase(),
+    },
+  }
+)
+
+// { profile: { displayName: 'ADA LOVELACE' } }
+```
+
+Asynchronous array transforms are awaited in array order. Existing synchronous transforms continue to return results synchronously.
+
 When a selected value is missing or null and no default is provided, nullish transformed results do not create an entry in a wildcard destination array. A transform that returns a non-null value can still create the entry:
 
 ```js

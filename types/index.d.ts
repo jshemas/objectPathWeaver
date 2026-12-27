@@ -9,7 +9,7 @@ import type { Mapping, MapperOptions } from './lib/types.js';
  * @param mapping A record mapping source paths to destination specifications.
  * @returns The newly created destination object or array.
  */
-declare function ObjectMapper(source: unknown, mapping: Mapping, options?: MapperOptions | boolean): Record<string, unknown> | unknown[] | null | undefined;
+declare function ObjectMapper(source: unknown, mapping: Mapping, options?: MapperOptions | boolean): Record<string, unknown> | unknown[] | null | undefined | Promise<unknown>;
 /**
  * Maps values selected from a source object into an existing destination.
  *
@@ -18,7 +18,7 @@ declare function ObjectMapper(source: unknown, mapping: Mapping, options?: Mappe
  * @param mapping A record mapping source paths to destination specifications.
  * @returns The updated destination.
  */
-declare function ObjectMapper<TDestination>(source: unknown, destination: TDestination, mapping: Mapping, options?: MapperOptions | boolean): TDestination;
+declare function ObjectMapper<TDestination>(source: unknown, destination: TDestination, mapping: Mapping, options?: MapperOptions | boolean): TDestination | Promise<TDestination>;
 /** Exposes the mapper and its path and value helpers as a callable CommonJS API. */
 declare const ObjectMapperWithHelpers: typeof ObjectMapper & {
     /** Alias for the ObjectMapper function. */

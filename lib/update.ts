@@ -21,7 +21,7 @@ export function setKeyValue(
   key: DestinationSpec,
   data: unknown,
   context: MappingContext = {}
-): unknown {
+): unknown | Promise<unknown> {
   return applySpec(destination, key, data, context)
 }
 
@@ -32,7 +32,11 @@ function applySpec(
   data: unknown,
   context: MappingContext,
   tupleAllowed = false
-): unknown {
+): unknown | Promise<unknown> {
+  if (isPromiseLike(destination)) {
+    return destination.then((resolved) => applySpec(resolved, spec, data, context, tupleAllowed))
+  }
+
   if (spec === null || spec === undefined) {
     return setData(destination, null, data, context)
   }
@@ -55,6 +59,14 @@ function applySpec(
     let result = destination
     for (const item of values) {
       result = applySpec(result, item as DestinationSpec, data, context, Array.isArray(item))
+      if (isPromiseLike(result)) {
+        const remainingItems = values.slice(values.indexOf(item) + 1)
+        return remainingItems.reduce<Promise<unknown>>(
+          (chain, remainingItem) => chain.then((resolved: unknown) =>
+            applySpec(resolved, remainingItem as DestinationSpec, data, context, Array.isArray(remainingItem))),
+          result,
+        )
+      }
     }
     return result
   }
@@ -109,7 +121,7 @@ function updateObject(
   data: unknown,
   remaining: ParsedKey[],
   context: MappingContext
-): unknown {
+): unknown | Promise<unknown> {
   if (key.name === undefined) {
     return destination
   }
@@ -132,6 +144,16 @@ function updateObject(
     ? (destination as Record<string, unknown>)[name]
     : undefined
   const value = updatePath(current, data, remaining, nextContext)
+  if (isPromiseLike(value)) {
+    return value.then((resolved) => {
+      if (resolved === null || resolved === undefined) {
+        return destination
+      }
+      const result = isObject(destination) ? destination : {}
+      Reflect.set(result, name, resolved)
+      return result
+    })
+  }
 
   if (value === null || value === undefined) {
     return destination
@@ -149,7 +171,7 @@ function updateArray(
   data: unknown,
   remaining: ParsedKey[],
   context: MappingContext
-): unknown {
+): unknown | Promise<unknown> {
   const array = Array.isArray(destination) ? destination : []
   const sourceArray: unknown[] | null = Array.isArray(context.srcItem)
     ? context.srcItem as unknown[]
@@ -158,13 +180,20 @@ function updateArray(
   if (key.add) {
     if (Array.isArray(data)) {
       const values = flattenArrayValues(data)
-      for (const value of values) {
-        if (value !== null && value !== undefined) {
-          array.push(applyTransform(value, array, context))
-        }
-      }
+      return applyArrayAddValues(array, values, 0, context, destination)
     } else if (data !== null && data !== undefined) {
-      array.push(applyTransform(data, array, context))
+      const transformed = applyTransform(data, array, context)
+      if (isPromiseLike(transformed)) {
+        return transformed.then((resolved) => {
+          if (resolved !== null && resolved !== undefined) {
+            array.push(resolved)
+          }
+          return array.length > 0 ? array : destination
+        })
+      }
+      if (transformed !== null && transformed !== undefined) {
+        array.push(transformed)
+      }
     }
     return array.length > 0 ? array : destination
   }
@@ -174,10 +203,13 @@ function updateArray(
     if (!Number.isInteger(index) || index < 0) {
       return destination
     }
-    updateArrayIndex(array, index, data, remaining, {
+    const updated = updateArrayIndex(array, index, data, remaining, {
       ...context,
       arrayIndex: index,
     })
+    if (isPromiseLike(updated)) {
+      return updated.then(() => array.length > 0 ? array : destination)
+    }
     return array.length > 0 ? array : destination
   }
 
@@ -191,7 +223,19 @@ function updateArray(
       const itemContext = sourceArray
         ? { ...context, srcItem: sourceArray[index], arrayIndex: index }
         : { ...context, arrayIndex: index }
-      updateArrayIndex(array, index, values[index], remaining, itemContext)
+      const updated = updateArrayIndex(array, index, values[index], remaining, itemContext)
+      if (isPromiseLike(updated)) {
+        return applyAsyncArrayIndexes(
+          updated,
+          array,
+          index + 1,
+          values,
+          remaining,
+          sourceArray,
+          context,
+          destination,
+        )
+      }
     }
     return array.length > 0 ? array : destination
   }
@@ -205,16 +249,31 @@ function updateArray(
         const itemContext = sourceArray
           ? { ...context, srcItem: sourceArray[index], arrayIndex: index }
           : { ...context, arrayIndex: index }
-        updateArrayIndex(array, index, data, remaining, itemContext)
+        const updated = updateArrayIndex(array, index, data, remaining, itemContext)
+        if (isPromiseLike(updated)) {
+          return applyRemainingArrayDataIndexes(
+            updated,
+            array,
+            index + 1,
+            data,
+            remaining,
+            sourceArray,
+            context,
+            destination,
+          )
+        }
       }
       return array.length > 0 ? array : destination
     }
   }
 
-  updateArrayIndex(array, 0, data, remaining, {
+  const updated = updateArrayIndex(array, 0, data, remaining, {
     ...context,
     arrayIndex: 0,
   })
+  if (isPromiseLike(updated)) {
+    return updated.then(() => array.length > 0 ? array : destination)
+  }
   return array.length > 0 ? array : destination
 }
 
@@ -240,11 +299,20 @@ function updateArrayIndex(
   data: unknown,
   remaining: ParsedKey[],
   context: MappingContext
-): unknown[] {
+): unknown[] | Promise<unknown[]> {
   const current = index < destination.length ? destination[index] : undefined
   const value = remaining.length > 0
     ? updatePath(current, data, remaining, context)
     : applyTransform(data, destination, context)
+
+  if (isPromiseLike(value)) {
+    return value.then((resolved) => {
+      if (resolved !== null && resolved !== undefined) {
+        destination[index] = resolved
+      }
+      return destination
+    })
+  }
 
   if (value !== null && value !== undefined) {
     destination[index] = value
@@ -259,7 +327,7 @@ function setData(
   key: ParsedKey | null,
   originalData: unknown,
   context: MappingContext
-): unknown {
+): unknown | Promise<unknown> {
   let data = originalData
   let target = destination
   const originalTarget = destination
@@ -274,6 +342,15 @@ function setData(
         target,
         context.destkey
       )
+      if (isPromiseLike(data)) {
+        return data.then((resolved) => setResolvedData(
+          destination,
+          key,
+          resolved,
+          target,
+          context,
+        ))
+      }
     } else {
       data = context.default
     }
@@ -289,6 +366,15 @@ function setData(
       context.destkey,
       context.arrayIndex
     )
+    if (isPromiseLike(data)) {
+      return data.then((resolved) => setResolvedData(
+        destination,
+        key,
+        resolved,
+        target,
+        { ...context, transform: undefined },
+      ))
+    }
   }
 
   if (
@@ -323,6 +409,172 @@ function applyTransform(data: unknown, destination: unknown, context: MappingCon
       context.arrayIndex
     )
     : data
+}
+
+/** Continues array updates when one nested transform resolves asynchronously. */
+function applyRemainingArrayDataIndexes(
+  promise: Promise<unknown[]>,
+  array: unknown[],
+  startIndex: number,
+  data: unknown,
+  remaining: ParsedKey[],
+  sourceArray: unknown[] | null,
+  context: MappingContext,
+  destination: unknown,
+): Promise<unknown> {
+  return promise.then(() => {
+    for (let index = startIndex; index < array.length; index += 1) {
+      const itemContext = sourceArray
+        ? { ...context, srcItem: sourceArray[index], arrayIndex: index }
+        : { ...context, arrayIndex: index }
+      const updated = updateArrayIndex(array, index, data, remaining, itemContext)
+      if (isPromiseLike(updated)) {
+        return applyRemainingArrayDataIndexes(
+          updated,
+          array,
+          index + 1,
+          data,
+          remaining,
+          sourceArray,
+          context,
+          destination,
+        )
+      }
+    }
+    return array.length > 0 ? array : destination
+  })
+}
+
+/** Writes a set of append values sequentially when their transforms are asynchronous. */
+function applyArrayAddValues(
+  array: unknown[],
+  values: unknown[],
+  startIndex: number,
+  context: MappingContext,
+  destination: unknown,
+): unknown | Promise<unknown> {
+  for (let index = startIndex; index < values.length; index += 1) {
+    const value = values[index]
+    if (value !== null && value !== undefined) {
+      const transformed = applyTransform(value, array, context)
+      if (isPromiseLike(transformed)) {
+        return transformed.then((resolved) => {
+          if (resolved !== null && resolved !== undefined) {
+            array.push(resolved)
+          }
+          return applyArrayAddValues(array, values, index + 1, context, destination)
+        })
+      }
+      if (transformed !== null && transformed !== undefined) {
+        array.push(transformed)
+      }
+    }
+  }
+  return array.length > 0 ? array : destination
+}
+
+/** Continues wildcard array updates after an asynchronous entry resolves. */
+function applyAsyncArrayIndexes(
+  promise: Promise<unknown[]>,
+  array: unknown[],
+  startIndex: number,
+  values: unknown[],
+  remaining: ParsedKey[],
+  sourceArray: unknown[] | null,
+  context: MappingContext,
+  destination: unknown,
+): Promise<unknown> {
+  return promise.then(() =>
+    applyRemainingArrayIndexes(
+      array,
+      startIndex,
+      values,
+      remaining,
+      sourceArray,
+      context,
+      destination,
+    ),
+  )
+}
+
+/** Updates remaining wildcard entries, switching to a Promise only for async transforms. */
+function applyRemainingArrayIndexes(
+  array: unknown[],
+  startIndex: number,
+  values: unknown[],
+  remaining: ParsedKey[],
+  sourceArray: unknown[] | null,
+  context: MappingContext,
+  destination: unknown,
+): unknown | Promise<unknown> {
+  for (let index = startIndex; index < values.length; index += 1) {
+    const itemContext = sourceArray
+      ? { ...context, srcItem: sourceArray[index], arrayIndex: index }
+      : { ...context, arrayIndex: index }
+    const updated = updateArrayIndex(array, index, values[index], remaining, itemContext)
+    if (isPromiseLike(updated)) {
+      return applyAsyncArrayIndexes(
+        updated,
+        array,
+        index + 1,
+        values,
+        remaining,
+        sourceArray,
+        context,
+        destination,
+      )
+    }
+  }
+  return array.length > 0 ? array : destination
+}
+
+/** Applies already-resolved default or transform data to a destination property. */
+function setResolvedData(
+  originalTarget: unknown,
+  key: ParsedKey | null,
+  data: unknown,
+  target: unknown,
+  context: MappingContext,
+): unknown | Promise<unknown> {
+  if (typeof context.transform === 'function') {
+    const transformed = applyTransform(data, isObject(target) ? target : {}, context)
+    if (isPromiseLike(transformed)) {
+      return transformed.then((resolved) => setResolvedData(
+        originalTarget,
+        key,
+        resolved,
+        target,
+        { ...context, transform: undefined },
+      ))
+    }
+    data = transformed
+  }
+
+  const hasDefault = Object.prototype.hasOwnProperty.call(context, 'default')
+  if (
+    key?.name !== undefined &&
+    !isUnsafePropertyName(key.name) &&
+    data !== undefined &&
+    (data !== null || key.nulls === true || (hasDefault && context.default === null))
+  ) {
+    const result = isObject(target) ? target : {}
+    Reflect.set(result, key.name, data)
+    target = result
+  }
+
+  if (key?.name !== undefined
+    && (data === undefined
+      || (data === null && key.nulls !== true && !(hasDefault && context.default === null)))) {
+    return originalTarget
+  }
+
+  return target
+}
+
+function isPromiseLike(value: unknown): value is Promise<unknown> {
+  return typeof value === 'object'
+    && value !== null
+    && typeof (value as { then?: unknown }).then === 'function'
 }
 
 /** Returns whether a value can be used as an object destination. */

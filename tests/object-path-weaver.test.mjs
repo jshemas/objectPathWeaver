@@ -337,6 +337,40 @@ test('applies per-destination defaults and transforms without leaking options', 
   assert.deepEqual(result, { output: { first: 'FALLBACK', second: 'ok' } })
 })
 
+test('awaits asynchronous transforms', async () => {
+  const result = await ObjectMapper(
+    { name: 'Ada' },
+    {
+      name: {
+        key: 'profile.displayName',
+        transform: async (value) => {
+          await Promise.resolve()
+          return String(value).toUpperCase()
+        },
+      },
+    }
+  )
+
+  assert.deepEqual(result, { profile: { displayName: 'ADA' } })
+})
+
+test('awaits asynchronous transforms for wildcard array entries', async () => {
+  const result = await ObjectMapper(
+    { users: [{ id: 1 }, { id: 2 }] },
+    {
+      'users[].id': {
+        key: 'ids[]',
+        transform: async (value, _source, _destination, _sourceKey, _destinationKey, index) => {
+          await Promise.resolve()
+          return `${index}:${value}`
+        },
+      },
+    }
+  )
+
+  assert.deepEqual(result, { ids: ['0:1', '1:2'] })
+})
+
 test('does not create wildcard destination entries for missing transformed values', () => {
   const result = ObjectMapper(
     { id: 123, body: 'Hello World' },

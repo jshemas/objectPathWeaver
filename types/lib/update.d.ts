@@ -8,4 +8,4 @@ import type { DestinationSpec, MappingContext } from './types.js';
  * @param context Source and mapping information used by defaults and transforms.
  * @returns The updated destination.
  */
-export declare function setKeyValue(destination: unknown, key: DestinationSpec, data: unknown, context?: MappingContext): unknown;
+export declare function setKeyValue(destination: unknown, key: DestinationSpec, data: unknown, context?: MappingContext): unknown | Promise<unknown>;

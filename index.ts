@@ -14,7 +14,7 @@ function ObjectMapper(
   source: unknown,
   mapping: Mapping,
   options?: MapperOptions | boolean
-): Record<string, unknown> | unknown[] | null | undefined
+): Record<string, unknown> | unknown[] | null | undefined | Promise<unknown>
 /**
  * Maps values selected from a source object into an existing destination.
  *
@@ -28,7 +28,7 @@ function ObjectMapper<TDestination>(
   destination: TDestination,
   mapping: Mapping,
   options?: MapperOptions | boolean
-): TDestination
+): TDestination | Promise<TDestination>
 /**
  * Applies each source-to-destination mapping rule in order.
  *
@@ -95,9 +95,48 @@ function ObjectMapper(
       srckey: sourceKey,
       destkey: destinationKey,
     })
+    if (isPromiseLike(result)) {
+      const remainingKeys = Object.keys(rules).slice(Object.keys(rules).indexOf(sourceKey) + 1)
+      return result.then((resolved) =>
+        applyRemainingRules(resolved, source, remainingKeys, rules),
+      )
+    }
   }
 
   return result
+}
+
+/** Applies remaining mapping rules after an asynchronous transform resolves. */
+function applyRemainingRules(
+  result: unknown,
+  source: unknown,
+  sourceKeys: string[],
+  rules: Mapping,
+): unknown {
+  for (const sourceKey of sourceKeys) {
+    const destinationKey = rules[sourceKey]
+    const data = readKeyValue(source, sourceKey)
+    result = writeKeyValue(result, destinationKey, data, {
+      src: source,
+      srcItem: source,
+      srckey: sourceKey,
+      destkey: destinationKey,
+    })
+    if (isPromiseLike(result)) {
+      const nextIndex = sourceKeys.indexOf(sourceKey) + 1
+      const remainingKeys = sourceKeys.slice(nextIndex)
+      return result.then((resolved) =>
+        applyRemainingRules(resolved, source, remainingKeys, rules),
+      )
+    }
+  }
+  return result
+}
+
+function isPromiseLike(value: unknown): value is Promise<unknown> {
+  return typeof value === 'object'
+    && value !== null
+    && typeof (value as { then?: unknown }).then === 'function'
 }
 
 /** Deeply copies arrays and plain objects while preserving cycles. */
