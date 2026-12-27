@@ -1,7 +1,7 @@
 /** Converts a mapped value using source and destination context. */
-export type Transform = (data: unknown, source: unknown, destination: unknown, sourceKey: string | undefined, destinationKey: DestinationSpec, index?: number) => unknown | Promise<unknown>;
+export type Transform = (data: unknown, source: unknown, destination: unknown, sourceKey: string | undefined, destinationKey: DestinationSpec, index?: number) => unknown;
 /** Produces a fallback value when the selected source value is nullish. */
-export type DefaultFactory = (source: unknown, sourceKey: string | undefined, destination: unknown, destinationKey: DestinationSpec) => unknown | Promise<unknown>;
+export type DefaultFactory = (source: unknown, sourceKey: string | undefined, destination: unknown, destinationKey: DestinationSpec) => unknown;
 /** Describes a destination path and optional fallback or transform behavior. */
 export interface DestinationDescriptor {
     /** The destination path or nested destination specification. */

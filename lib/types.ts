@@ -6,7 +6,7 @@ export type Transform = (
   sourceKey: string | undefined,
   destinationKey: DestinationSpec,
   index?: number
-) => unknown | Promise<unknown>
+) => unknown
 
 /** Produces a fallback value when the selected source value is nullish. */
 export type DefaultFactory = (
@@ -14,7 +14,7 @@ export type DefaultFactory = (
   sourceKey: string | undefined,
   destination: unknown,
   destinationKey: DestinationSpec
-) => unknown | Promise<unknown>
+) => unknown
 
 /** Describes a destination path and optional fallback or transform behavior. */
 export interface DestinationDescriptor {

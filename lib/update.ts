@@ -21,7 +21,7 @@ export function setKeyValue(
   key: DestinationSpec,
   data: unknown,
   context: MappingContext = {}
-): unknown | Promise<unknown> {
+): unknown {
   return applySpec(destination, key, data, context)
 }
 
@@ -32,7 +32,7 @@ function applySpec(
   data: unknown,
   context: MappingContext,
   tupleAllowed = false
-): unknown | Promise<unknown> {
+): unknown {
   if (isPromiseLike(destination)) {
     return destination.then((resolved) => applySpec(resolved, spec, data, context, tupleAllowed))
   }
@@ -121,7 +121,7 @@ function updateObject(
   data: unknown,
   remaining: ParsedKey[],
   context: MappingContext
-): unknown | Promise<unknown> {
+): unknown {
   if (key.name === undefined) {
     return destination
   }
@@ -171,7 +171,7 @@ function updateArray(
   data: unknown,
   remaining: ParsedKey[],
   context: MappingContext
-): unknown | Promise<unknown> {
+): unknown {
   const array = Array.isArray(destination) ? destination : []
   const sourceArray: unknown[] | null = Array.isArray(context.srcItem)
     ? context.srcItem as unknown[]
@@ -241,7 +241,7 @@ function updateArray(
   }
 
   if (remaining.length > 0) {
-    if (sourceArray && sourceArray.length === 0) {
+    if (sourceArray?.length === 0) {
       return destination
     }
     if (sourceArray && array.length === 0) {
@@ -330,7 +330,7 @@ function setData(
   key: ParsedKey | null,
   originalData: unknown,
   context: MappingContext
-): unknown | Promise<unknown> {
+): unknown {
   let data = originalData
   let target = destination
   const originalTarget = destination
@@ -455,7 +455,7 @@ function applyArrayAddValues(
   startIndex: number,
   context: MappingContext,
   destination: unknown,
-): unknown | Promise<unknown> {
+): unknown {
   for (let index = startIndex; index < values.length; index += 1) {
     const value = values[index]
     if (value !== null && value !== undefined) {
@@ -509,7 +509,7 @@ function applyRemainingArrayIndexes(
   sourceArray: unknown[] | null,
   context: MappingContext,
   destination: unknown,
-): unknown | Promise<unknown> {
+): unknown {
   for (let index = startIndex; index < values.length; index += 1) {
     const itemContext = sourceArray
       ? { ...context, srcItem: sourceArray[index], arrayIndex: index }
@@ -538,7 +538,7 @@ function setResolvedData(
   data: unknown,
   target: unknown,
   context: MappingContext,
-): unknown | Promise<unknown> {
+): unknown {
   if (typeof context.transform === 'function') {
     const transformed = applyTransform(data, isObject(target) ? target : {}, context)
     if (isPromiseLike(transformed)) {
