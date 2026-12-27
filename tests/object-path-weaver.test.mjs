@@ -85,6 +85,64 @@ test('passes through missing source properties into a supplied destination', () 
   })
 })
 
+test('fills matching destination keys with an empty mapping', () => {
+  const destination = { foo: null, bar: null, x: null, y: null }
+  const result = ObjectMapper(
+    { foo: 1, bar: 2, baz: 3 },
+    destination,
+    {}
+  )
+
+  assert.equal(result, destination)
+  assert.deepEqual(result, { foo: 1, bar: 2, x: null, y: null })
+})
+
+test('fills nested matching keys and supports non-mutating empty mappings', () => {
+  const destination = {
+    profile: { name: null, role: null },
+    status: null,
+  }
+  const result = ObjectMapper(
+    {
+      profile: { name: 'Ada', active: true },
+      status: 'active',
+      ignored: 123,
+    },
+    destination,
+    {},
+    { mutation: false }
+  )
+
+  assert.notEqual(result, destination)
+  assert.deepEqual(destination, {
+    profile: { name: null, role: null },
+    status: null,
+  })
+  assert.deepEqual(result, {
+    profile: { name: 'Ada', role: null },
+    status: 'active',
+  })
+})
+
+test('combines empty-mapping key matching with passthrough', () => {
+  const destination = { foo: null, bar: null, x: null }
+  const result = ObjectMapper(
+    { foo: 1, bar: 2, baz: 3, nested: { source: true } },
+    destination,
+    {},
+    { passthrough: true }
+  )
+
+  assert.equal(result, destination)
+  assert.deepEqual(result, {
+    foo: 1,
+    bar: 2,
+    x: null,
+    baz: 3,
+    nested: { source: true },
+  })
+})
+
 test('maps array paths and supports negative source indexes', () => {
   const result = ObjectMapper(
     { people: [{ name: 'Ada' }, { name: 'Grace' }] },

@@ -55,21 +55,35 @@ function ObjectMapper(
     : suppliedOptions ?? {}
   const passthrough = resolvedOptions.passthrough === true
   const mutation = resolvedOptions.mutation !== false
+  const matchingEmptyMapping = Object.keys(rules).length === 0
 
   let result: unknown
   if (!hasDestination) {
     result = passthrough ? cloneValue(source) : undefined
   } else if (passthrough) {
     if (mutation) {
+      if (matchingEmptyMapping) {
+        copyMatchingKeys(destination, source)
+      }
       mergeMissing(destination, source)
       result = destination
     } else {
-      result = mergeMissing(cloneValue(destination), source)
+      const copy = cloneValue(destination)
+      if (matchingEmptyMapping) {
+        copyMatchingKeys(copy, source)
+      }
+      result = mergeMissing(copy, source)
     }
   } else if (mutation) {
     result = destination
+    if (matchingEmptyMapping) {
+      copyMatchingKeys(result, source)
+    }
   } else {
     result = cloneValue(destination)
+    if (matchingEmptyMapping) {
+      copyMatchingKeys(result, source)
+    }
   }
 
   for (const sourceKey of Object.keys(rules)) {
@@ -156,6 +170,35 @@ function mergeMissing(destination: unknown, source: unknown): unknown {
       Reflect.set(target, key, cloneValue(sourceValue))
     } else if (isMergeableObject(target[key]) && isMergeableObject(sourceValue)) {
       mergeMissing(target[key], sourceValue)
+    }
+  }
+  return destination
+}
+
+/** Copies values from source keys that already exist in a destination template. */
+function copyMatchingKeys(destination: unknown, source: unknown): unknown {
+  if (!isMergeableObject(destination) || !isMergeableObject(source)
+    || Array.isArray(destination) || Array.isArray(source)) {
+    return destination
+  }
+
+  const target = destination as Record<PropertyKey, unknown>
+  const sourceRecord = source as Record<PropertyKey, unknown>
+  for (const key of Reflect.ownKeys(sourceRecord)) {
+    if (typeof key === 'string' && isUnsafePropertyName(key)) {
+      continue
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(sourceRecord, key)
+    if (!descriptor?.enumerable || !Object.prototype.hasOwnProperty.call(target, key)) {
+      continue
+    }
+
+    const sourceValue = Reflect.get(sourceRecord, key)
+    if (isMergeableObject(target[key]) && isMergeableObject(sourceValue)
+      && !Array.isArray(target[key]) && !Array.isArray(sourceValue)) {
+      copyMatchingKeys(target[key], sourceValue)
+    } else {
+      Reflect.set(target, key, cloneValue(sourceValue))
     }
   }
   return destination

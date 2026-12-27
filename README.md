@@ -127,6 +127,22 @@ const copy = ObjectMapper(
 
 For the two-argument form, `true` is shorthand for `{ passthrough: true }`. For the three-argument form with an existing destination, a boolean fourth argument is shorthand for `{ mutation: false }` or `{ mutation: true }`.
 
+When a supplied destination and an empty mapping are used, keys with the same name in the
+source and destination are copied automatically. Destination-only keys are preserved:
+
+```js
+const result = ObjectMapper(
+  { foo: 1, bar: 2, baz: 3 },
+  { foo: null, bar: null, x: null, y: null },
+  {}
+)
+
+// { foo: 1, bar: 2, x: null, y: null }
+```
+
+Matching nested keys are also filled recursively. This behavior can be combined with
+`passthrough: true`; passthrough then additionally adds unmatched source properties.
+
 ## Path syntax
 
 Paths use `.` between object properties.
