@@ -1,0 +1,73 @@
+{
+  "name": "object-path-weaver",
+  "version": "1.0.0",
+  "description": "Map values between nested object and array paths with support for defaults and transforms.",
+  "license": "MIT",
+  "funding": "https://github.com/sponsors/jshemas",
+  "main": "./dist/cjs/index.js",
+  "types": "./types/index.d.ts",
+  "scripts": {
+    "build:cjs": "tsc --project tsconfig.build.json --module commonjs --outDir dist/cjs/",
+    "build:declaration": "tsc --project tsconfig.declaration.json --module node16 --moduleResolution node16",
+    "build:esm": "tsc --project tsconfig.build.json --module node16 --moduleResolution node16 --outDir dist/esm/",
+    "build": "rm -rf dist/ && npm run build:cjs && npm run build:esm",
+    "ci": "npm run eslint && npm run build && npm run build:declaration && npm run test",
+    "eslint:fix": "eslint . --ext .js,.ts --fix",
+    "eslint": "eslint . --ext .js,.ts",
+    "prepare": "npm run build && npm run build:declaration",
+    "test": "npm run build && npm run build:declaration && tsc --project tsconfig.tests.json --noEmit && node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
+    "@types/node": "^18.19.130",
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
+    "@typescript-eslint/parser": "^8.77.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-import": "^2.32.0",
+    "eslint-plugin-promise": "^7.3.0",
+    "typescript": "6.0.3"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "/dist",
+    "/types",
+    "index.ts",
+    "CHANGELOG.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.js"
+    },
+    "./types": "./types/lib/types.d.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/jshemas/objectPathWeaver.git",
+    "web": "http://github.com/jshemas/objectPathWeaver"
+  },
+  "keywords": [
+    "object-mapper",
+    "object-mapping",
+    "object-path",
+    "nested-object",
+    "path-mapping",
+    "array-mapping",
+    "data-transformation",
+    "typescript",
+    "javascript",
+    "nodejs"
+  ],
+  "author": {
+    "name": "Josh Shemas",
+    "email": "jjs90jjs@gmail.com",
+    "url": "https://github.com/jshemas"
+  },
+  "homepage": "https://github.com/jshemas/objectPathWeaver",
+  "bugs": {
+    "url": "https://github.com/jshemas/objectPathWeaver/issues"
+  }
+}

@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import test from 'node:test'
+
+const require = createRequire(import.meta.url)
+const ObjectMapper = require('../dist/cjs/index.js')
+
+test('maps nested object paths and preserves a supplied destination', () => {
+  const destination = { existing: true }
+  const result = ObjectMapper(
+    { profile: { name: 'Ada' } },
+    destination,
+    { 'profile.name': 'user.displayName' }
+  )
+
+  assert.equal(result, destination)
+  assert.deepEqual(result, { existing: true, user: { displayName: 'Ada' } })
+})
+
+test('maps array paths and supports negative source indexes', () => {
+  const result = ObjectMapper(
+    { people: [{ name: 'Ada' }, { name: 'Grace' }] },
+    { 'people[].name': 'names[]', 'people[-1].name': 'lastName' }
+  )
+
+  assert.deepEqual(result, { names: ['Ada', 'Grace'], lastName: 'Grace' })
+})
+
+test('applies per-destination defaults and transforms without leaking options', () => {
+  const result = ObjectMapper(
+    { first: null, second: 'ok' },
+    {
+      first: { key: 'output.first', default: 'fallback', transform: (value) => value.toUpperCase() },
+      second: 'output.second',
+    }
+  )
+
+  assert.deepEqual(result, { output: { first: 'FALLBACK', second: 'ok' } })
+})
+
+test('passes mapping context to default factories', () => {
+  const result = ObjectMapper(
+    { value: null },
+    {
+      value: {
+        key: 'result',
+        default: (source, sourceKey, destination) => {
+          assert.equal(sourceKey, 'value')
+          assert.deepEqual(destination, {})
+          return source[sourceKey] ?? 'fallback'
+        },
+      },
+    }
+  )
+
+  assert.deepEqual(result, { result: 'fallback' })
+})
+
+test('supports multiple destinations and append paths', () => {
+  const result = ObjectMapper(
+    { name: 'Ada' },
+    { name: ['primary', 'names[]+'] }
+  )
+
+  assert.deepEqual(result, { primary: 'Ada', names: ['Ada'] })
+})
+
+test('exposes path helpers on the callable CommonJS export', () => {
+  assert.equal(ObjectMapper.merge, ObjectMapper)
+  assert.deepEqual(ObjectMapper.split('a\\.b.c'), ['a.b', 'c'])
+  assert.deepEqual(ObjectMapper.parse('people[].name'), [
+    { name: 'people' },
+    { ix: '' },
+    { name: 'name' },
+  ])
+  assert.equal(ObjectMapper.getKeyValue({ person: { name: 'Ada' } }, 'person.name'), 'Ada')
+})

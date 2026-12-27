@@ -1,0 +1,250 @@
+import { parse } from './path.js'
+import type {
+  DefaultFactory,
+  DestinationSpec,
+  MappingContext,
+  ParsedKey,
+  Transform,
+} from './types.js'
+
+/**
+ * Applies a destination specification to a value and destination.
+ *
+ * @param destination The destination object or array to update.
+ * @param key The destination path, descriptor, or list of destinations.
+ * @param data The value to write.
+ * @param context Source and mapping information used by defaults and transforms.
+ * @returns The updated destination.
+ */
+export function setKeyValue(
+  destination: unknown,
+  key: DestinationSpec,
+  data: unknown,
+  context: MappingContext = {}
+): unknown {
+  return applySpec(destination, key, data, context)
+}
+
+/** Resolves destination descriptors and applies their path instructions. */
+function applySpec(
+  destination: unknown,
+  spec: DestinationSpec,
+  data: unknown,
+  context: MappingContext,
+  tupleAllowed = false
+): unknown {
+  if (spec === null || spec === undefined) {
+    return setData(destination, null, data, context)
+  }
+
+  if (typeof spec === 'string') {
+    return updatePath(destination, data, parse(spec) ?? [], context)
+  }
+
+  if (Array.isArray(spec)) {
+    const values = spec as readonly unknown[]
+    if (tupleAllowed) {
+      const [key, transform, defaultValue] = values
+      return applySpec(destination, key as DestinationSpec, data, {
+        ...context,
+        ...(typeof transform === 'function' ? { transform: transform as Transform } : {}),
+        ...(values.length > 2 ? { default: defaultValue } : {}),
+      })
+    }
+
+    let result = destination
+    for (const item of values) {
+      result = applySpec(result, item as DestinationSpec, data, context, Array.isArray(item))
+    }
+    return result
+  }
+
+  const descriptor = spec as {
+    key?: DestinationSpec
+    transform?: unknown
+    default?: unknown
+  }
+  if (!Object.prototype.hasOwnProperty.call(descriptor, 'key')) {
+    return destination
+  }
+
+  return applySpec(destination, descriptor.key, data, {
+    ...context,
+    ...(typeof descriptor.transform === 'function'
+      ? { transform: descriptor.transform as Transform }
+      : {}),
+    ...(Object.prototype.hasOwnProperty.call(descriptor, 'default')
+      ? { default: descriptor.default }
+      : {}),
+  }, Array.isArray(descriptor.key))
+}
+
+/** Walks parsed destination tokens and delegates to object or array updates. */
+function updatePath(
+  destination: unknown,
+  data: unknown,
+  keys: ParsedKey[],
+  context: MappingContext
+): unknown {
+  if (keys.length === 0) {
+    return setData(destination, null, data, context)
+  }
+
+  const [key, ...remaining] = keys
+  if (key.name !== undefined) {
+    return updateObject(destination, key, data, remaining, context)
+  }
+
+  if (key.ix !== undefined) {
+    return updateArray(destination, key, data, remaining, context)
+  }
+
+  return destination
+}
+
+/** Updates a property and creates intermediate objects when required. */
+function updateObject(
+  destination: unknown,
+  key: ParsedKey,
+  data: unknown,
+  remaining: ParsedKey[],
+  context: MappingContext
+): unknown {
+  if (key.name === undefined) {
+    return destination
+  }
+
+  const name = key.name
+  if (remaining.length === 0) {
+    return setData(destination, key, data, context)
+  }
+
+  const current = isObject(destination) && hasOwn(destination, name)
+    ? (destination as Record<string, unknown>)[name]
+    : undefined
+  const value = updatePath(current, data, remaining, context)
+
+  if (value === null || value === undefined) {
+    return destination
+  }
+
+  const result = isObject(destination) ? destination : {}
+  Reflect.set(result, name, value)
+  return result
+}
+
+/** Updates an array index, distributes array data, or appends a value. */
+function updateArray(
+  destination: unknown,
+  key: ParsedKey,
+  data: unknown,
+  remaining: ParsedKey[],
+  context: MappingContext
+): unknown {
+  const array = Array.isArray(destination) ? destination : []
+
+  if (key.add) {
+    if (data !== null && data !== undefined) {
+      array.push(applyTransform(data, array, context))
+    }
+    return array
+  }
+
+  if (key.ix !== '') {
+    const index = Number.parseInt(key.ix ?? '', 10)
+    if (!Number.isInteger(index) || index < 0) {
+      return destination
+    }
+    return updateArrayIndex(array, index, data, remaining, context)
+  }
+
+  if (Array.isArray(data)) {
+    const values = data as unknown[]
+    for (let index = 0; index < values.length; index += 1) {
+      updateArrayIndex(array, index, values[index], remaining, context)
+    }
+    return array
+  }
+
+  return updateArrayIndex(array, 0, data, remaining, context)
+}
+
+/** Updates one array entry, traversing any remaining destination path. */
+function updateArrayIndex(
+  destination: unknown[],
+  index: number,
+  data: unknown,
+  remaining: ParsedKey[],
+  context: MappingContext
+): unknown[] {
+  const current = index < destination.length ? destination[index] : undefined
+  const value = remaining.length > 0
+    ? updatePath(current, data, remaining, context)
+    : applyTransform(data, destination, context)
+
+  if (value !== null && value !== undefined) {
+    destination[index] = value
+  }
+
+  return destination
+}
+
+/** Applies defaults and transforms, then writes a value at a property token. */
+function setData(
+  destination: unknown,
+  key: ParsedKey | null,
+  originalData: unknown,
+  context: MappingContext
+): unknown {
+  let data = originalData
+  let target = destination
+  const hasDefault = Object.prototype.hasOwnProperty.call(context, 'default')
+
+  if (hasDefault && (data === null || data === undefined)) {
+    if (typeof context.default === 'function') {
+      target = isObject(target) ? target : {}
+      data = (context.default as DefaultFactory)(
+        context.src,
+        context.srckey,
+        target,
+        context.destkey
+      )
+    } else {
+      data = context.default
+    }
+  }
+
+  if (typeof context.transform === 'function') {
+    target = isObject(target) ? target : {}
+    data = context.transform(data, context.src, target, context.srckey, context.destkey)
+  }
+
+  if (
+    key?.name !== undefined &&
+    data !== undefined &&
+    (data !== null || key.nulls === true || (hasDefault && context.default === null))
+  ) {
+    const result = isObject(target) ? target : {}
+    Reflect.set(result, key.name, data)
+    target = result
+  }
+
+  return target
+}
+
+/** Applies the configured transform to a value. */
+function applyTransform(data: unknown, destination: unknown, context: MappingContext): unknown {
+  return typeof context.transform === 'function'
+    ? context.transform(data, context.src, destination, context.srckey, context.destkey)
+    : data
+}
+
+/** Returns whether a value can be used as an object destination. */
+function isObject(value: unknown): value is object {
+  return value !== null && typeof value === 'object'
+}
+
+/** Checks whether an object has the given own property. */
+function hasOwn(value: object, key: PropertyKey): boolean {
+  return Object.prototype.hasOwnProperty.call(value, key)
+}

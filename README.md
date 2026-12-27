@@ -1,2 +1,188 @@
-# objectPathWeaver
-Map values between nested object and array paths with support for defaults and transforms.
+# object-path-weaver
+
+Map values from nested object and array paths into a new or existing object. Define mappings with concise path strings, and optionally apply defaults or transforms to selected values.
+
+## Features
+
+- Read nested object properties and array values by path.
+- Map array elements, select array indexes, and select object values with a wildcard.
+- Write to nested destination paths, including array indexes and append targets.
+- Apply per-mapping defaults and transform functions.
+- Import the callable API from CommonJS or JavaScript modules; TypeScript declarations are included.
+
+## Install
+
+```sh
+npm install object-path-weaver
+```
+
+Requires Node.js 18 or later.
+
+## Quick start
+
+```js
+const ObjectMapper = require('object-path-weaver')
+
+const source = {
+  profile: { name: 'Ada Lovelace' },
+  users: [
+    { id: 1, name: 'Ada' },
+    { id: 2, name: 'Grace' },
+  ],
+}
+
+const result = ObjectMapper(source, {
+  'profile.name': 'account.displayName',
+  'users[].id': 'userIds[]',
+  'users[-1].name': 'latestUser',
+})
+
+console.log(result)
+```
+
+```js
+{
+  account: { displayName: 'Ada Lovelace' },
+  userIds: [1, 2],
+  latestUser: 'Grace'
+}
+```
+
+With native JavaScript modules, use a default import:
+
+```js
+import ObjectMapper from 'object-path-weaver'
+```
+
+The mapping object uses source paths as keys and destination specifications as values. Unresolvable source paths are treated as `null`.
+
+## API
+
+### `ObjectMapper(source, mapping)`
+
+Creates a destination and applies each mapping rule.
+
+### `ObjectMapper(source, destination, mapping)`
+
+Applies the rules to the supplied destination object or array and returns it.
+
+```js
+const destination = { status: 'active' }
+
+ObjectMapper(
+  { person: { name: 'Ada' } },
+  destination,
+  { 'person.name': 'user.name' }
+)
+```
+
+`ObjectMapper.merge` is an alias for the main function.
+
+## Path syntax
+
+Paths use `.` between object properties.
+
+| Syntax | Meaning | Example |
+| --- | --- | --- |
+| `profile.name` | Read or write nested properties | `profile.name` |
+| `users[0].name` | Select an array index | `users[0].name` |
+| `users[-1].name` | Select from the end of a source array | `users[-1].name` |
+| `users[].name` | Apply the next path segment to every array item | `users[].name` |
+| `metadata.*` | Select all values under an object property | `metadata.*` |
+| `items[]+` | Append a value to a destination array | `items[]+` |
+| `nickname?` | Allow an explicit `null` at this destination property | `nickname?` |
+
+Escape a delimiter to use it as part of a property name. For example, `'user\\.name'` addresses a source property literally named `user.name`.
+
+An array destination specification can write the same source value to multiple paths:
+
+```js
+const result = ObjectMapper(
+  { name: 'Ada' },
+  { name: ['displayName', 'searchName'] }
+)
+```
+
+## Defaults and transforms
+
+Use a descriptor to provide a destination path, a fallback, and/or a transform. Defaults are used when the selected value is `null` or `undefined`; the transform receives the resulting value.
+
+```js
+const result = ObjectMapper(
+  { name: null },
+  {
+    name: {
+      key: 'profile.displayName',
+      default: 'Unknown',
+      transform: (value) => value.trim(),
+    },
+  }
+)
+```
+
+A default can also be a function. It receives `(source, sourceKey, destination, destinationKey)`:
+
+```js
+const result = ObjectMapper(
+  { firstName: 'Ada', lastName: 'Lovelace' },
+  {
+    lastName: {
+      key: 'displayName',
+      default: (source) => source.firstName,
+      transform: (value, source) => `${value} ${source.lastName}`,
+    },
+  }
+)
+```
+
+Transform functions receive `(value, source, destination, sourceKey, destinationKey)`. The destination argument is the current destination container at the point where the value is written.
+
+## Helpers
+
+The callable export also exposes:
+
+- `ObjectMapper.getKeyValue(source, path)` reads a value using a source path.
+- `ObjectMapper.setKeyValue(destination, key, value, context?)` writes a value using a destination specification.
+- `ObjectMapper.parse(path, delimiter?)` parses a path into property and array-index tokens.
+- `ObjectMapper.split(value, delimiter?)` splits a string while respecting escaped delimiters.
+
+## TypeScript
+
+The package includes declarations for the mapper and helper types:
+
+```ts
+import ObjectMapper = require('object-path-weaver')
+import type { Mapping, Transform } from 'object-path-weaver/types'
+
+const normalize: Transform = (value) => String(value).trim()
+const mapping: Mapping = {
+  name: {
+    key: 'profile.name',
+    default: 'Anonymous',
+    transform: normalize,
+  },
+}
+
+const result = ObjectMapper({ name: ' Ada ' }, mapping)
+```
+
+## Development
+
+```sh
+npm test
+npm run eslint
+```
+
+The test suite uses Node.js's built-in test runner.
+
+## Support
+
+If object-path-weaver helps your project, please consider [sponsoring its maintenance](https://github.com/sponsors/jshemas). Sponsorship supports dependency updates, bug fixes, compatibility testing, documentation, and improvements to the library.
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE).
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for security reporting instructions.
