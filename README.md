@@ -340,6 +340,22 @@ const result = ObjectMapper(
 
 Transform functions receive `(value, source, destination, sourceKey, destinationKey, index)`. The destination argument is the current destination container at the point where the value is written. `index` is the current array index for values written by an array wildcard or specific index; it is `undefined` for values written outside an array.
 
+When a selected value is missing or null and no default is provided, nullish transformed results do not create an entry in a wildcard destination array. A transform that returns a non-null value can still create the entry:
+
+```js
+const result = ObjectMapper(
+  { body: 'Hello World' },
+  {
+    title: {
+      key: 'shouldNotExist[].title',
+      transform: (value) => value,
+    },
+  }
+)
+
+// {}
+```
+
 ```js
 const result = ObjectMapper(
   { users: [{ active: 'TRUE' }, { active: '' }] },

@@ -314,6 +314,35 @@ test('applies per-destination defaults and transforms without leaking options', 
   assert.deepEqual(result, { output: { first: 'FALLBACK', second: 'ok' } })
 })
 
+test('does not create wildcard destination entries for missing transformed values', () => {
+  const result = ObjectMapper(
+    { id: 123, body: 'Hello World' },
+    {
+      title: {
+        key: 'shouldNotExist[].title',
+        transform: (value) => value,
+      },
+      body: 'message',
+    }
+  )
+
+  assert.deepEqual(result, { message: 'Hello World' })
+})
+
+test('allows a transform to produce a wildcard destination entry from a missing value', () => {
+  const result = ObjectMapper(
+    {},
+    {
+      title: {
+        key: 'shouldExist[].title',
+        transform: () => 'Unknown',
+      },
+    }
+  )
+
+  assert.deepEqual(result, { shouldExist: [{ title: 'Unknown' }] })
+})
+
 test('passes the current array index to transforms', () => {
   const source = {
     recommendations: [

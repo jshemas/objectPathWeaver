@@ -166,7 +166,7 @@ function updateArray(
     } else if (data !== null && data !== undefined) {
       array.push(applyTransform(data, array, context))
     }
-    return array
+    return array.length > 0 ? array : destination
   }
 
   if (key.ix !== '') {
@@ -174,10 +174,11 @@ function updateArray(
     if (!Number.isInteger(index) || index < 0) {
       return destination
     }
-    return updateArrayIndex(array, index, data, remaining, {
+    updateArrayIndex(array, index, data, remaining, {
       ...context,
       arrayIndex: index,
     })
+    return array.length > 0 ? array : destination
   }
 
   if (Array.isArray(data)) {
@@ -192,7 +193,7 @@ function updateArray(
         : { ...context, arrayIndex: index }
       updateArrayIndex(array, index, values[index], remaining, itemContext)
     }
-    return array
+    return array.length > 0 ? array : destination
   }
 
   if (remaining.length > 0) {
@@ -206,14 +207,15 @@ function updateArray(
           : { ...context, arrayIndex: index }
         updateArrayIndex(array, index, data, remaining, itemContext)
       }
-      return array
+      return array.length > 0 ? array : destination
     }
   }
 
-  return updateArrayIndex(array, 0, data, remaining, {
+  updateArrayIndex(array, 0, data, remaining, {
     ...context,
     arrayIndex: 0,
   })
+  return array.length > 0 ? array : destination
 }
 
 /** Flattens nested array values while preserving object and scalar items. */
@@ -260,6 +262,7 @@ function setData(
 ): unknown {
   let data = originalData
   let target = destination
+  const originalTarget = destination
   const hasDefault = Object.prototype.hasOwnProperty.call(context, 'default')
 
   if (hasDefault && (data === null || data === undefined)) {
@@ -297,6 +300,12 @@ function setData(
     const result = isObject(target) ? target : {}
     Reflect.set(result, key.name, data)
     target = result
+  }
+
+  if (key?.name !== undefined
+    && (data === undefined
+      || (data === null && key.nulls !== true && !(hasDefault && context.default === null)))) {
+    return originalTarget
   }
 
   return target
