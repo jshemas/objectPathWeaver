@@ -241,6 +241,9 @@ function updateArray(
   }
 
   if (remaining.length > 0) {
+    if (sourceArray && sourceArray.length === 0) {
+      return destination
+    }
     if (sourceArray && array.length === 0) {
       array.length = sourceArray.length
     }

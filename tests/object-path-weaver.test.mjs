@@ -218,6 +218,39 @@ test('preserves explicit nulls while mapping across every array item', () => {
   })
 })
 
+test('does not create wildcard entries when the source array is empty', () => {
+  const result = ObjectMapper([], {
+    '[].file': {
+      key: '[].file',
+      transform: () => ({}),
+    },
+  })
+
+  assert.deepEqual(result, undefined)
+})
+
+test('maps explicit null sub-array values and preserves them with nulls syntax', () => {
+  const source = [{
+    Id: 3,
+    contents: [{ Id: 2, file: null }],
+  }]
+
+  const result = ObjectMapper(source, {
+    '[].Id': '[].Id',
+    '[].contents[].Id': '[].contents[].Id',
+    '[].contents[].file': {
+      key: '[].contents[].file?',
+      transform: (value) => value,
+      default: null,
+    },
+  })
+
+  assert.deepEqual(result, [{
+    Id: 3,
+    contents: [{ Id: 2, file: null }],
+  }])
+})
+
 test('broadcasts parent array values to nested child arrays', () => {
   const source = {
     pedido: {

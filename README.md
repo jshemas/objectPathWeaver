@@ -391,6 +391,25 @@ const result = await ObjectMapper(
 
 Asynchronous array transforms are awaited in array order. Existing synchronous transforms continue to return results synchronously.
 
+Wildcard destination arrays are not populated when the corresponding source array is empty. This prevents a transform for a missing array value from creating placeholder entries such as `[{}]`. For nested null values, add `?` to the destination property to preserve an explicit `null`:
+
+```js
+const result = ObjectMapper(
+  [{ Id: 3, contents: [{ Id: 2, file: null }] }],
+  {
+    '[].Id': '[].Id',
+    '[].contents[].Id': '[].contents[].Id',
+    '[].contents[].file': {
+      key: '[].contents[].file?',
+      transform: (value) => value,
+      default: null,
+    },
+  }
+)
+
+// [{ Id: 3, contents: [{ Id: 2, file: null }] }]
+```
+
 When a selected value is missing or null and no default is provided, nullish transformed results do not create an entry in a wildcard destination array. A transform that returns a non-null value can still create the entry:
 
 ```js
