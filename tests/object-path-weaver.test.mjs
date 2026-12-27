@@ -259,6 +259,49 @@ test('broadcasts parent array values into an existing nested destination', () =>
   ])
 })
 
+test('maps entries from nested source arrays', () => {
+  const source = {
+    value: {
+      segments: [
+        {
+          start: '2021-04-14T18:17:27.086Z',
+          end: '2021-04-14T19:00:00.000Z',
+          segments: [{ 'performanceCounters/processCpuPercentage': { avg: 22.9 } }],
+        },
+        {
+          start: '2021-04-14T19:00:00.000Z',
+          end: '2021-04-14T20:00:00.000Z',
+          segments: [{ 'performanceCounters/processCpuPercentage': { avg: 23.51 } }],
+        },
+      ],
+    },
+  }
+
+  const result = ObjectMapper(source, {
+    'value.segments[].start': 'value[].start',
+    'value.segments[].end': 'value[].end',
+    'value.segments[].segments[].performanceCounters/processCpuPercentage.avg': {
+      key: 'value[].cpu',
+      transform: (cpu) => (Array.isArray(cpu) ? cpu[0] : cpu),
+    },
+  })
+
+  assert.deepEqual(result, {
+    value: [
+      {
+        start: '2021-04-14T18:17:27.086Z',
+        end: '2021-04-14T19:00:00.000Z',
+        cpu: 22.9,
+      },
+      {
+        start: '2021-04-14T19:00:00.000Z',
+        end: '2021-04-14T20:00:00.000Z',
+        cpu: 23.51,
+      },
+    ],
+  })
+})
+
 test('applies per-destination defaults and transforms without leaking options', () => {
   const result = ObjectMapper(
     { first: null, second: 'ok' },

@@ -180,6 +180,58 @@ const result = ObjectMapper(
 // }
 ```
 
+Array paths must include `[]` at each array level being mapped. For example,
+this maps each segment into a separate destination entry. A transform can
+unwrap a nested wildcard value when the destination property should be scalar:
+
+```js
+const result = ObjectMapper(
+  {
+    value: {
+      segments: [
+        {
+          start: '2021-04-14T18:17:27.086Z',
+          end: '2021-04-14T19:00:00.000Z',
+          segments: [
+            { 'performanceCounters/processCpuPercentage': { avg: 22.9 } },
+          ],
+        },
+        {
+          start: '2021-04-14T19:00:00.000Z',
+          end: '2021-04-14T20:00:00.000Z',
+          segments: [
+            { 'performanceCounters/processCpuPercentage': { avg: 23.51 } },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    'value.segments[].start': 'value[].start',
+    'value.segments[].end': 'value[].end',
+    'value.segments[].segments[].performanceCounters/processCpuPercentage.avg': {
+      key: 'value[].cpu',
+      transform: (cpu) => (Array.isArray(cpu) ? cpu[0] : cpu),
+    },
+  }
+)
+
+// {
+//   value: [
+//     {
+//       start: '2021-04-14T18:17:27.086Z',
+//       end: '2021-04-14T19:00:00.000Z',
+//       cpu: 22.9,
+//     },
+//     {
+//       start: '2021-04-14T19:00:00.000Z',
+//       end: '2021-04-14T20:00:00.000Z',
+//       cpu: 23.51,
+//     },
+//   ],
+// }
+```
+
 An array destination specification can write the same source value to multiple paths:
 
 ```js
