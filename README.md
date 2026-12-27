@@ -157,7 +157,23 @@ Paths use `.` between object properties.
 | `items[]+` | Append a value to a destination array | `items[]+` |
 | `nickname?` | Allow an explicit `null` at this destination property | `nickname?` |
 
-Escape a delimiter to use it as part of a property name. For example, `'user\\.name'` addresses a source property literally named `user.name`.
+Escape a delimiter to use it as part of a property name. For example, `'user\\.name'`
+addresses a source or destination property literally named `user.name` instead of the
+nested path `user.name`.
+
+In JavaScript, escape the backslash itself when writing the path string:
+
+```js
+const result = ObjectMapper(
+  { username: 'Ada' },
+  { username: 'profile\\.username' }
+)
+
+// { 'profile.username': 'Ada' }
+```
+
+In JSON, the backslash must also be JSON-escaped, so the equivalent value is
+`"profile\\.username"`.
 
 Explicit `null` values in wildcard arrays preserve their item positions. Missing or undefined
 values are omitted, so add `?` to a destination property when `null` should be written:
