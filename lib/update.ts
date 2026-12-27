@@ -115,6 +115,10 @@ function updateObject(
   }
 
   const name = key.name
+  if (isUnsafePropertyName(name)) {
+    return isObject(destination) ? destination : {}
+  }
+
   if (remaining.length === 0) {
     return setData(destination, key, data, context)
   }
@@ -221,6 +225,7 @@ function setData(
 
   if (
     key?.name !== undefined &&
+    !isUnsafePropertyName(key.name) &&
     data !== undefined &&
     (data !== null || key.nulls === true || (hasDefault && context.default === null))
   ) {
@@ -247,4 +252,9 @@ function isObject(value: unknown): value is object {
 /** Checks whether an object has the given own property. */
 function hasOwn(value: object, key: PropertyKey): boolean {
   return Object.prototype.hasOwnProperty.call(value, key)
+}
+
+/** Rejects property names that can traverse or modify JavaScript prototypes. */
+function isUnsafePropertyName(name: string): boolean {
+  return name === '__proto__' || name === 'prototype' || name === 'constructor'
 }
