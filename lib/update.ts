@@ -167,15 +167,18 @@ function updateArray(
     if (!Number.isInteger(index) || index < 0) {
       return destination
     }
-    return updateArrayIndex(array, index, data, remaining, context)
+    return updateArrayIndex(array, index, data, remaining, {
+      ...context,
+      arrayIndex: index,
+    })
   }
 
   if (Array.isArray(data)) {
     const values = data as unknown[]
     for (let index = 0; index < values.length; index += 1) {
       const itemContext = sourceArray
-        ? { ...context, srcItem: sourceArray[index] }
-        : context
+        ? { ...context, srcItem: sourceArray[index], arrayIndex: index }
+        : { ...context, arrayIndex: index }
       updateArrayIndex(array, index, values[index], remaining, itemContext)
     }
     return array
@@ -188,15 +191,18 @@ function updateArray(
     if (array.length > 0) {
       for (let index = 0; index < array.length; index += 1) {
         const itemContext = sourceArray
-          ? { ...context, srcItem: sourceArray[index] }
-          : context
+          ? { ...context, srcItem: sourceArray[index], arrayIndex: index }
+          : { ...context, arrayIndex: index }
         updateArrayIndex(array, index, data, remaining, itemContext)
       }
       return array
     }
   }
 
-  return updateArrayIndex(array, 0, data, remaining, context)
+  return updateArrayIndex(array, 0, data, remaining, {
+    ...context,
+    arrayIndex: 0,
+  })
 }
 
 /** Updates one array entry, traversing any remaining destination path. */
@@ -246,7 +252,14 @@ function setData(
 
   if (typeof context.transform === 'function') {
     target = isObject(target) ? target : {}
-    data = context.transform(data, context.src, target, context.srckey, context.destkey)
+    data = context.transform(
+      data,
+      context.src,
+      target,
+      context.srckey,
+      context.destkey,
+      context.arrayIndex
+    )
   }
 
   if (
@@ -266,7 +279,14 @@ function setData(
 /** Applies the configured transform to a value. */
 function applyTransform(data: unknown, destination: unknown, context: MappingContext): unknown {
   return typeof context.transform === 'function'
-    ? context.transform(data, context.src, destination, context.srckey, context.destkey)
+    ? context.transform(
+      data,
+      context.src,
+      destination,
+      context.srckey,
+      context.destkey,
+      context.arrayIndex
+    )
     : data
 }
 

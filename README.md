@@ -156,7 +156,22 @@ const result = ObjectMapper(
 )
 ```
 
-Transform functions receive `(value, source, destination, sourceKey, destinationKey)`. The destination argument is the current destination container at the point where the value is written.
+Transform functions receive `(value, source, destination, sourceKey, destinationKey, index)`. The destination argument is the current destination container at the point where the value is written. `index` is the current array index for values written by an array wildcard or specific index; it is `undefined` for values written outside an array.
+
+```js
+const result = ObjectMapper(
+  { users: [{ active: 'TRUE' }, { active: '' }] },
+  {
+    'users[].active': {
+      key: 'users[].active',
+      transform: (value, source, destination, sourceKey, destinationKey, index) => {
+        // index is 0, then 1
+        return value === 'TRUE'
+      },
+    },
+  }
+)
+```
 
 ## Helpers
 

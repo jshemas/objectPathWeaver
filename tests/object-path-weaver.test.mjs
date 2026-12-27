@@ -102,6 +102,63 @@ test('applies per-destination defaults and transforms without leaking options', 
   assert.deepEqual(result, { output: { first: 'FALLBACK', second: 'ok' } })
 })
 
+test('passes the current array index to transforms', () => {
+  const source = {
+    recommendations: [
+      { enabled: 'TRUE' },
+      { enabled: '' },
+      { enabled: '' },
+    ],
+  }
+  const indexes = []
+  const result = ObjectMapper(source, {
+    'recommendations[].enabled': {
+      key: 'recommendations[].enabled',
+      transform: (value, _source, _destination, _sourceKey, _destinationKey, index) => {
+        indexes.push(index)
+        return value === 'TRUE'
+      },
+    },
+  })
+
+  assert.deepEqual(indexes, [0, 1, 2])
+  assert.deepEqual(result, {
+    recommendations: [
+      { enabled: true },
+      { enabled: false },
+      { enabled: false },
+    ],
+  })
+})
+
+test('passes undefined and nested array indexes to transforms as appropriate', () => {
+  const source = {
+    name: 'Ada',
+    groups: [[{ value: 'a' }, { value: 'b' }], [{ value: 'c' }]],
+  }
+  const indexes = []
+  const result = ObjectMapper(source, {
+    name: {
+      key: 'name',
+      transform: (value, _source, _destination, _sourceKey, _destinationKey, index) => {
+        indexes.push(index)
+        return value
+      },
+    },
+    'groups[][].value': {
+      key: 'groups[][].value',
+      transform: (value, _source, _destination, _sourceKey, _destinationKey, index) => {
+        indexes.push(index)
+        return value
+      },
+    },
+  })
+
+  assert.equal(indexes[0], undefined)
+  assert.deepEqual(indexes.slice(1), [0, 1, 0])
+  assert.deepEqual(result.groups, [[{ value: 'a' }, { value: 'b' }], [{ value: 'c' }]])
+})
+
 test('passes mapping context to default factories', () => {
   const result = ObjectMapper(
     { value: null },

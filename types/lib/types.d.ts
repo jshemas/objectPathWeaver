@@ -1,5 +1,5 @@
 /** Converts a mapped value using source and destination context. */
-export type Transform = (data: unknown, source: unknown, destination: unknown, sourceKey: string | undefined, destinationKey: DestinationSpec) => unknown;
+export type Transform = (data: unknown, source: unknown, destination: unknown, sourceKey: string | undefined, destinationKey: DestinationSpec, index?: number) => unknown;
 /** Produces a fallback value when the selected source value is nullish. */
 export type DefaultFactory = (source: unknown, sourceKey: string | undefined, destination: unknown, destinationKey: DestinationSpec) => unknown;
 /** Describes a destination path and optional fallback or transform behavior. */
@@ -21,6 +21,8 @@ export interface MappingContext {
     src?: unknown;
     /** The source value corresponding to the current destination path. */
     srcItem?: unknown;
+    /** The current array index, when a value is being written within an array. */
+    arrayIndex?: number;
     /** The source path currently being read. */
     srckey?: string;
     /** The destination specification currently being applied. */

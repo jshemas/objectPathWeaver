@@ -4,7 +4,8 @@ export type Transform = (
   source: unknown,
   destination: unknown,
   sourceKey: string | undefined,
-  destinationKey: DestinationSpec
+  destinationKey: DestinationSpec,
+  index?: number
 ) => unknown
 
 /** Produces a fallback value when the selected source value is nullish. */
@@ -42,6 +43,8 @@ export interface MappingContext {
   src?: unknown
   /** The source value corresponding to the current destination path. */
   srcItem?: unknown
+  /** The current array index, when a value is being written within an array. */
+  arrayIndex?: number
   /** The source path currently being read. */
   srckey?: string
   /** The destination specification currently being applied. */
