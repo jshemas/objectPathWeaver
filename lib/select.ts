@@ -47,7 +47,7 @@ function selectArray(source: unknown, key: ParsedKey, remaining: ParsedKey[]): u
   const populated = values.filter((value) => value !== null && value !== undefined)
 
   if (key.ix === '') {
-    return populated.length > 0 ? values : null
+    return populated.length > 0 ? populated : null
   }
 
   const index = Number.parseInt(key.ix ?? '', 10)

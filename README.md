@@ -229,6 +229,31 @@ const result = ObjectMapper(
 
 Use `[]+` to append array items instead of writing them by index. Nested array values read by `[]` paths are flattened for append destinations and flat wildcard destination writes.
 
+When a transform handles nested wildcard values, it receives each nested array separately. This can be used to append values from multiple child arrays into one destination array:
+
+```js
+const result = ObjectMapper(
+  {
+    plans: [
+      { services: [{ svcId: 100 }, { svcId: 200 }] },
+      { services: [{ svcId: 300 }] },
+    ],
+  },
+  {
+    'plans[].services': {
+      key: '[]',
+      transform: (services, _source, destination) => {
+        for (const service of services) {
+          destination.push(service.svcId)
+        }
+      },
+    },
+  }
+)
+
+// [100, 200, 300]
+```
+
 ## Defaults and transforms
 
 Use a descriptor to provide a destination path, a fallback, and/or a transform. Defaults are used when the selected value is `null` or `undefined`; the transform receives the resulting value.

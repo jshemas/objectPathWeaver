@@ -152,6 +152,49 @@ test('maps array paths and supports negative source indexes', () => {
   assert.deepEqual(result, { names: ['Ada', 'Grace'], lastName: 'Grace' })
 })
 
+test('aggregates nested array values into a flat array', () => {
+  const source = {
+    plans: [
+      {
+        planId: 1,
+        services: [{ svcId: 100 }, { svcId: 200 }],
+      },
+      {
+        planId: 2,
+        services: [{ svcId: 300 }],
+      },
+    ],
+  }
+
+  const result = ObjectMapper(source, {
+    'plans[].services': {
+      key: '[]',
+      transform: (services, _source, destination) => {
+        for (const service of services) {
+          destination.push(service.svcId)
+        }
+      },
+    },
+  })
+
+  assert.deepEqual(result, [100, 200, 300])
+})
+
+test('omits missing wildcard values instead of returning null placeholders', () => {
+  const source = {
+    plans: [
+      { services: [{ svcId: 100 }] },
+      {},
+      { services: [{ svcId: 300 }] },
+    ],
+  }
+
+  assert.deepEqual(ObjectMapper.getKeyValue(source, 'plans[].services'), [
+    [{ svcId: 100 }],
+    [{ svcId: 300 }],
+  ])
+})
+
 test('broadcasts parent array values to nested child arrays', () => {
   const source = {
     pedido: {

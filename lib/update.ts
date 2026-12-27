@@ -182,7 +182,9 @@ function updateArray(
 
   if (Array.isArray(data)) {
     const values = remaining.length === 0
-      ? flattenArrayValues(data)
+      ? (typeof context.transform === 'function' && data.some(Array.isArray)
+        ? data as unknown[]
+        : flattenArrayValues(data))
       : data as unknown[]
     for (let index = 0; index < values.length; index += 1) {
       const itemContext = sourceArray
