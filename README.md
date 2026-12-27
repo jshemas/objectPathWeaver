@@ -173,6 +173,46 @@ const result = ObjectMapper(
 )
 ```
 
+Array wildcard reads can be combined and shaped with destination append paths:
+
+```js
+const result = ObjectMapper(
+  [{
+    contact: {
+      phones: [{ type: 'cell', number: '555-0100' }],
+      emailAddresses: [{ type: 'personal', email: 'ada@example.com' }],
+    },
+  }],
+  {
+    '[].contact.phones[]': {
+      key: '[].communication[]+',
+      transform: (phone) => ({
+        method: 'Phone',
+        type: phone.type,
+        value: phone.number,
+      }),
+    },
+    '[].contact.emailAddresses[]': {
+      key: '[].communication[]+',
+      transform: (email) => ({
+        method: 'EmailAddress',
+        type: email.type,
+        value: email.email,
+      }),
+    },
+  }
+)
+
+// [{
+//   communication: [
+//     { method: 'Phone', type: 'cell', value: '555-0100' },
+//     { method: 'EmailAddress', type: 'personal', value: 'ada@example.com' },
+//   ],
+// }]
+```
+
+Use `[]+` to append array items instead of writing them by index. Nested array values read by `[]` paths are flattened for append destinations and flat wildcard destination writes.
+
 ## Defaults and transforms
 
 Use a descriptor to provide a destination path, a fallback, and/or a transform. Defaults are used when the selected value is `null` or `undefined`; the transform receives the resulting value.

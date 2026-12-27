@@ -254,6 +254,72 @@ test('supports multiple destinations and append paths', () => {
   assert.deepEqual(result, { primary: 'Ada', names: ['Ada'] })
 })
 
+test('aggregates multiple array sources into a flat communication array', () => {
+  const source = [{
+    person: {
+      firstName: 'John',
+      middleName: 'Michael',
+      lastName: 'Doe',
+    },
+    contact: {
+      phones: [{ type: 'cell', number: '999-888-7777' }],
+      emailAddresses: [{ type: 'personal', email: 'johnnyd@gmailtest.com' }],
+      addresses: [{ type: 'home', lineOne: '987 Home St.', city: 'Hometown' }],
+    },
+  }]
+
+  const result = ObjectMapper(source, {
+    '[].person.firstName': '[].firstName',
+    '[].contact.phones[]': {
+      key: '[].communication[]+',
+      transform: (phone) => ({
+        communicationMethod: 'Phone',
+        communicationType: phone.type,
+        phoneNumber: phone.number,
+      }),
+    },
+    '[].contact.emailAddresses[]': {
+      key: '[].communication[]+',
+      transform: (email) => ({
+        communicationMethod: 'EmailAddress',
+        communicationType: email.type,
+        emailAddress: email.email,
+      }),
+    },
+    '[].contact.addresses[]': {
+      key: '[].communication[]+',
+      transform: (address) => ({
+        communicationMethod: 'Address',
+        communicationType: address.type,
+        addressLineOne: address.lineOne,
+        addressCity: address.city,
+      }),
+    },
+  })
+
+  assert.deepEqual(result, [{
+    firstName: 'John',
+    communication: [
+      {
+        communicationMethod: 'Phone',
+        communicationType: 'cell',
+        phoneNumber: '999-888-7777',
+      },
+      {
+        communicationMethod: 'EmailAddress',
+        communicationType: 'personal',
+        emailAddress: 'johnnyd@gmailtest.com',
+      },
+      {
+        communicationMethod: 'Address',
+        communicationType: 'home',
+        addressLineOne: '987 Home St.',
+        addressCity: 'Hometown',
+      },
+    ],
+  }])
+})
+
 test('exposes path helpers on the callable CommonJS export', () => {
   assert.equal(ObjectMapper.merge, ObjectMapper)
   assert.deepEqual(ObjectMapper.split('a\\.b.c'), ['a.b', 'c'])

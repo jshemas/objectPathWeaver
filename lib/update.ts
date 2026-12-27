@@ -156,7 +156,14 @@ function updateArray(
     : null
 
   if (key.add) {
-    if (data !== null && data !== undefined) {
+    if (Array.isArray(data)) {
+      const values = flattenArrayValues(data)
+      for (const value of values) {
+        if (value !== null && value !== undefined) {
+          array.push(applyTransform(value, array, context))
+        }
+      }
+    } else if (data !== null && data !== undefined) {
       array.push(applyTransform(data, array, context))
     }
     return array
@@ -174,7 +181,9 @@ function updateArray(
   }
 
   if (Array.isArray(data)) {
-    const values = data as unknown[]
+    const values = remaining.length === 0
+      ? flattenArrayValues(data)
+      : data as unknown[]
     for (let index = 0; index < values.length; index += 1) {
       const itemContext = sourceArray
         ? { ...context, srcItem: sourceArray[index], arrayIndex: index }
@@ -203,6 +212,21 @@ function updateArray(
     ...context,
     arrayIndex: 0,
   })
+}
+
+/** Flattens nested array values while preserving object and scalar items. */
+function flattenArrayValues(data: unknown[]): unknown[] {
+  const values: unknown[] = []
+
+  for (const value of data) {
+    if (Array.isArray(value)) {
+      values.push(...flattenArrayValues(value))
+    } else {
+      values.push(value)
+    }
+  }
+
+  return values
 }
 
 /** Updates one array entry, traversing any remaining destination path. */
