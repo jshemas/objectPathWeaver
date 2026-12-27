@@ -67,6 +67,36 @@ test('supports boolean passthrough and merge passthrough without mutation', () =
   })
 })
 
+test('distinguishes mapping keys named passthrough or mutation from options', () => {
+  assert.deepEqual(
+    ObjectMapper(
+      { passthrough: 'source-value', mutation: 'other-value' },
+      { passthrough: 'result.passthrough', mutation: 'result.mutation' }
+    ),
+    {
+      result: {
+        passthrough: 'source-value',
+        mutation: 'other-value',
+      },
+    }
+  )
+
+  assert.deepEqual(
+    ObjectMapper(
+      { passthrough: 'source-value', mutation: 'other-value' },
+      { existing: true },
+      { passthrough: 'result.passthrough', mutation: 'result.mutation' }
+    ),
+    {
+      existing: true,
+      result: {
+        passthrough: 'source-value',
+        mutation: 'other-value',
+      },
+    }
+  )
+})
+
 test('passes through missing source properties into a supplied destination', () => {
   const source = { id: 123, profile: { name: 'Ada', role: 'admin' } }
   const destination = { profile: { name: 'existing' } }

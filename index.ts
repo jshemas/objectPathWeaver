@@ -44,8 +44,7 @@ function ObjectMapper(
   options?: MapperOptions | boolean
 ): unknown {
   const thirdArgIsOptions = typeof mapping === 'boolean'
-    || (typeof mapping === 'object'
-      && ('passthrough' in mapping || 'mutation' in mapping))
+    || isMapperOptions(mapping)
   const hasDestination = mapping !== undefined && !thirdArgIsOptions
   const destination = hasDestination ? destinationOrMapping : undefined
   const rules = (hasDestination ? mapping : destinationOrMapping) as Mapping
@@ -137,6 +136,18 @@ function isPromiseLike(value: unknown): value is Promise<unknown> {
   return typeof value === 'object'
     && value !== null
     && typeof (value as { then?: unknown }).then === 'function'
+}
+
+/** Checks whether a third argument is a mapper-options object, not a mapping record. */
+function isMapperOptions(value: unknown): value is MapperOptions {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return false
+  }
+
+  const keys = Object.keys(value)
+  return keys.length > 0
+    && keys.every((key) => key === 'passthrough' || key === 'mutation')
+    && keys.every((key) => typeof Reflect.get(value, key) === 'boolean')
 }
 
 /** Deeply copies arrays and plain objects while preserving cycles. */
