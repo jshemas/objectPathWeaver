@@ -43,8 +43,18 @@ function selectArray(source: unknown, key: ParsedKey, remaining: ParsedKey[]): u
   }
 
   const sourceValues = source as unknown[]
-  const values = sourceValues.map((item) => remaining.length > 0 ? select(item, remaining) : item)
-  const populated = values.filter((value) => value !== null && value !== undefined)
+  const values = sourceValues.map((item) => {
+    if (remaining.length === 0) {
+      return item
+    }
+
+    const selected = select(item, remaining)
+    if (selected === null && !hasResolvedNull(item, remaining)) {
+      return undefined
+    }
+    return selected
+  })
+  const populated = values.filter((value) => value !== undefined)
 
   if (key.ix === '') {
     return populated.length > 0 ? populated : null
@@ -107,4 +117,36 @@ function hasOwn(value: object, key: PropertyKey): boolean {
 /** Reads an object property when the supplied value is an object. */
 function recordValue(value: unknown, key: string): unknown {
   return value !== null && typeof value === 'object' ? Reflect.get(value, key) : undefined
+}
+
+/** Checks whether a path resolves to an explicit null value rather than a missing path. */
+function hasResolvedNull(source: unknown, keys: ParsedKey[]): boolean {
+  if (keys.length === 0) {
+    return source === null
+  }
+
+  const [key, ...remaining] = keys
+  if (key.ix !== undefined) {
+    if (!Array.isArray(source) || key.ix !== '') {
+      return false
+    }
+    return (source as unknown[]).some((item) => hasResolvedNull(item, remaining))
+  }
+
+  if (key.name === undefined || source === null || typeof source !== 'object') {
+    return false
+  }
+
+  if (Array.isArray(source)) {
+    const first = (source as unknown[])[0]
+    return hasResolvedNull(first, keys)
+  }
+
+  const record = source as Record<string, unknown>
+  if (!hasOwn(record, key.name)) {
+    return false
+  }
+
+  const value = record[key.name]
+  return remaining.length === 0 ? value === null : hasResolvedNull(value, remaining)
 }

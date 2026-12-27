@@ -159,6 +159,23 @@ Paths use `.` between object properties.
 
 Escape a delimiter to use it as part of a property name. For example, `'user\\.name'` addresses a source property literally named `user.name`.
 
+Explicit `null` values in wildcard arrays preserve their item positions. Missing or undefined
+values are omitted, so add `?` to a destination property when `null` should be written:
+
+```js
+const result = ObjectMapper(
+  { source: [{ empty: null }, { empty: null }] },
+  { 'source[].empty': 'destination[].empty?' }
+)
+
+// {
+//   destination: [
+//     { empty: null },
+//     { empty: null },
+//   ],
+// }
+```
+
 Nested wildcards can propagate a parent array value to every item in a child array:
 
 ```js

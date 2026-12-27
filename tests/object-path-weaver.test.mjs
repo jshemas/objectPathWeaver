@@ -195,6 +195,29 @@ test('omits missing wildcard values instead of returning null placeholders', () 
   ])
 })
 
+test('preserves explicit nulls while mapping across every array item', () => {
+  const source = {
+    source: [
+      { some: 'value', empty: null },
+      { some: 'value', empty: null },
+      { some: 'value', empty: null },
+    ],
+  }
+
+  const result = ObjectMapper(source, {
+    'source[].some': 'destination[].some',
+    'source[].empty': 'destination[].empty?',
+  })
+
+  assert.deepEqual(result, {
+    destination: [
+      { some: 'value', empty: null },
+      { some: 'value', empty: null },
+      { some: 'value', empty: null },
+    ],
+  })
+})
+
 test('broadcasts parent array values to nested child arrays', () => {
   const source = {
     pedido: {
