@@ -17,6 +17,74 @@ test('maps nested object paths and preserves a supplied destination', () => {
   assert.deepEqual(result, { existing: true, user: { displayName: 'Ada' } })
 })
 
+test('passes through unmapped source properties', () => {
+  const source = {
+    id: 123,
+    profile: { name: 'Ada', role: 'admin' },
+  }
+  const result = ObjectMapper(
+    source,
+    { 'profile.name': 'account.name' },
+    { passthrough: true }
+  )
+
+  assert.deepEqual(result, {
+    id: 123,
+    profile: { name: 'Ada', role: 'admin' },
+    account: { name: 'Ada' },
+  })
+  assert.notEqual(result, source)
+})
+
+test('supports boolean passthrough and merge passthrough without mutation', () => {
+  const source = { id: 123, profile: { name: 'Ada', role: 'admin' } }
+  const booleanResult = ObjectMapper(
+    source,
+    { 'profile.name': 'account.name' },
+    true
+  )
+  assert.deepEqual(booleanResult, {
+    id: 123,
+    profile: { name: 'Ada', role: 'admin' },
+    account: { name: 'Ada' },
+  })
+
+  const destination = { existing: true }
+  const result = ObjectMapper(
+    source,
+    destination,
+    { 'profile.name': 'account.name' },
+    { passthrough: true, mutation: false }
+  )
+
+  assert.notEqual(result, destination)
+  assert.deepEqual(destination, { existing: true })
+  assert.deepEqual(result, {
+    existing: true,
+    id: 123,
+    profile: { name: 'Ada', role: 'admin' },
+    account: { name: 'Ada' },
+  })
+})
+
+test('passes through missing source properties into a supplied destination', () => {
+  const source = { id: 123, profile: { name: 'Ada', role: 'admin' } }
+  const destination = { profile: { name: 'existing' } }
+  const result = ObjectMapper(
+    source,
+    destination,
+    { 'profile.name': 'account.name' },
+    { passthrough: true, mutation: true }
+  )
+
+  assert.equal(result, destination)
+  assert.deepEqual(result, {
+    profile: { name: 'existing', role: 'admin' },
+    id: 123,
+    account: { name: 'Ada' },
+  })
+})
+
 test('maps array paths and supports negative source indexes', () => {
   const result = ObjectMapper(
     { people: [{ name: 'Ada' }, { name: 'Grace' }] },

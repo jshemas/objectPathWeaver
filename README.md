@@ -8,6 +8,7 @@ Map values from nested object and array paths into a new or existing object. Def
 - Map array elements, select array indexes, and select object values with a wildcard.
 - Write to nested destination paths, including array indexes and append targets.
 - Apply per-mapping defaults and transform functions.
+- Pass unmapped source properties through to the destination.
 - Import the callable API from CommonJS or JavaScript modules; TypeScript declarations are included.
 
 ## Install
@@ -77,6 +78,54 @@ ObjectMapper(
 ```
 
 `ObjectMapper.merge` is an alias for the main function.
+
+### Passthrough and mutation
+
+Set `passthrough: true` to retain source properties that are not mentioned in the mapping:
+
+```js
+const result = ObjectMapper(
+  { id: 123, profile: { name: 'Ada', role: 'admin' } },
+  { 'profile.name': 'account.name' },
+  { passthrough: true }
+)
+
+// {
+//   id: 123,
+//   profile: { name: 'Ada', role: 'admin' },
+//   account: { name: 'Ada' },
+// }
+```
+
+With an existing destination, passthrough adds missing source properties while keeping existing destination values:
+
+```js
+const destination = { status: 'active' }
+
+ObjectMapper(
+  { id: 123, status: 'draft' },
+  destination,
+  { id: 'userId' },
+  { passthrough: true }
+)
+
+// destination: { status: 'active', id: 123, userId: 123 }
+```
+
+Pass `mutation: false` to return a copy instead of changing a supplied destination:
+
+```js
+const copy = ObjectMapper(
+  { id: 123 },
+  { status: 'active' },
+  { id: 'userId' },
+  { passthrough: true, mutation: false }
+)
+
+// copy: { status: 'active', id: 123, userId: 123 }
+```
+
+For the two-argument form, `true` is shorthand for `{ passthrough: true }`. For the three-argument form with an existing destination, a boolean fourth argument is shorthand for `{ mutation: false }` or `{ mutation: true }`.
 
 ## Path syntax
 

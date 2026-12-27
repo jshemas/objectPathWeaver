@@ -1,7 +1,7 @@
 import { getKeyValue as readKeyValue } from './lib/select.js';
 import { parse as parsePath, split as splitPath } from './lib/path.js';
 import { setKeyValue as writeKeyValue } from './lib/update.js';
-import type { Mapping } from './lib/types.js';
+import type { Mapping, MapperOptions } from './lib/types.js';
 /**
  * Maps values selected from a source object into destination paths.
  *
@@ -9,7 +9,7 @@ import type { Mapping } from './lib/types.js';
  * @param mapping A record mapping source paths to destination specifications.
  * @returns The newly created destination object or array.
  */
-declare function ObjectMapper(source: unknown, mapping: Mapping): Record<string, unknown> | unknown[] | null | undefined;
+declare function ObjectMapper(source: unknown, mapping: Mapping, options?: MapperOptions | boolean): Record<string, unknown> | unknown[] | null | undefined;
 /**
  * Maps values selected from a source object into an existing destination.
  *
@@ -18,7 +18,7 @@ declare function ObjectMapper(source: unknown, mapping: Mapping): Record<string,
  * @param mapping A record mapping source paths to destination specifications.
  * @returns The updated destination.
  */
-declare function ObjectMapper<TDestination>(source: unknown, destination: TDestination, mapping: Mapping): TDestination;
+declare function ObjectMapper<TDestination>(source: unknown, destination: TDestination, mapping: Mapping, options?: MapperOptions | boolean): TDestination;
 /** Exposes the mapper and its path and value helpers as a callable CommonJS API. */
 declare const ObjectMapperWithHelpers: typeof ObjectMapper & {
     /** Alias for the ObjectMapper function. */

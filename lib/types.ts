@@ -37,6 +37,14 @@ export type DestinationSpec =
 /** Maps source paths to destination specifications. */
 export type Mapping = Record<string, DestinationSpec>
 
+/** Controls passthrough and destination mutation behavior. */
+export interface MapperOptions {
+  /** Copies source properties that are not mentioned by the mapping. */
+  passthrough?: boolean
+  /** Mutates a supplied destination instead of returning a copy. */
+  mutation?: boolean
+}
+
 /** Context supplied to destination defaults and transforms. */
 export interface MappingContext {
   /** The source object being mapped. */

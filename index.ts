@@ -1,7 +1,7 @@
 import { getKeyValue as readKeyValue } from './lib/select.js'
 import { parse as parsePath, split as splitPath } from './lib/path.js'
 import { setKeyValue as writeKeyValue } from './lib/update.js'
-import type { Mapping } from './lib/types.js'
+import type { Mapping, MapperOptions } from './lib/types.js'
 
 /**
  * Maps values selected from a source object into destination paths.
@@ -12,7 +12,8 @@ import type { Mapping } from './lib/types.js'
  */
 function ObjectMapper(
   source: unknown,
-  mapping: Mapping
+  mapping: Mapping,
+  options?: MapperOptions | boolean
 ): Record<string, unknown> | unknown[] | null | undefined
 /**
  * Maps values selected from a source object into an existing destination.
@@ -25,7 +26,8 @@ function ObjectMapper(
 function ObjectMapper<TDestination>(
   source: unknown,
   destination: TDestination,
-  mapping: Mapping
+  mapping: Mapping,
+  options?: MapperOptions | boolean
 ): TDestination
 /**
  * Applies each source-to-destination mapping rule in order.
@@ -38,11 +40,37 @@ function ObjectMapper<TDestination>(
 function ObjectMapper(
   source: unknown,
   destinationOrMapping: unknown,
-  mapping?: Mapping
+  mapping?: Mapping | MapperOptions | boolean,
+  options?: MapperOptions | boolean
 ): unknown {
-  const destination = mapping === undefined ? undefined : destinationOrMapping
-  const rules = (mapping ?? destinationOrMapping) as Mapping
-  let result = destination
+  const thirdArgIsOptions = typeof mapping === 'boolean'
+    || (typeof mapping === 'object'
+      && ('passthrough' in mapping || 'mutation' in mapping))
+  const hasDestination = mapping !== undefined && !thirdArgIsOptions
+  const destination = hasDestination ? destinationOrMapping : undefined
+  const rules = (hasDestination ? mapping : destinationOrMapping) as Mapping
+  const suppliedOptions = hasDestination ? options : mapping
+  const resolvedOptions = typeof suppliedOptions === 'boolean'
+    ? hasDestination ? { mutation: suppliedOptions } : { passthrough: suppliedOptions }
+    : suppliedOptions ?? {}
+  const passthrough = resolvedOptions.passthrough === true
+  const mutation = resolvedOptions.mutation !== false
+
+  let result: unknown
+  if (!hasDestination) {
+    result = passthrough ? cloneValue(source) : undefined
+  } else if (passthrough) {
+    if (mutation) {
+      mergeMissing(destination, source)
+      result = destination
+    } else {
+      result = mergeMissing(cloneValue(destination), source)
+    }
+  } else if (mutation) {
+    result = destination
+  } else {
+    result = cloneValue(destination)
+  }
 
   for (const sourceKey of Object.keys(rules)) {
     const destinationKey = rules[sourceKey]
@@ -56,6 +84,89 @@ function ObjectMapper(
   }
 
   return result
+}
+
+/** Deeply copies arrays and plain objects while preserving cycles. */
+function cloneValue(value: unknown, seen = new WeakMap<object, unknown>()): unknown {
+  if (value === null || typeof value !== 'object') {
+    return value
+  }
+  if (seen.has(value)) {
+    return seen.get(value)
+  }
+  if (Array.isArray(value)) {
+    const clone: unknown[] = []
+    seen.set(value, clone)
+    for (const item of value) {
+      clone.push(cloneValue(item, seen))
+    }
+    return clone
+  }
+
+  const clone: Record<PropertyKey, unknown> = {}
+  seen.set(value, clone)
+  for (const key of Reflect.ownKeys(value)) {
+    if (typeof key === 'string' && isUnsafePropertyName(key)) {
+      continue
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(value, key)
+    if (descriptor?.enumerable) {
+      Reflect.set(clone, key, cloneValue(Reflect.get(value, key), seen))
+    }
+  }
+  return clone
+}
+
+/** Adds missing source properties to a destination without replacing existing values. */
+function mergeMissing(destination: unknown, source: unknown): unknown {
+  if (source === null || typeof source !== 'object') {
+    return destination
+  }
+  if (destination === null || typeof destination !== 'object') {
+    return cloneValue(source)
+  }
+
+  if (Array.isArray(source) && Array.isArray(destination)) {
+    for (let index = 0; index < source.length; index += 1) {
+      if (!(index in destination)) {
+        destination[index] = cloneValue(source[index])
+      } else if (isMergeableObject(destination[index]) && isMergeableObject(source[index])) {
+        mergeMissing(destination[index], source[index])
+      }
+    }
+    return destination
+  }
+
+  if (Array.isArray(destination) || Array.isArray(source)) {
+    return destination
+  }
+
+  const target = destination as Record<PropertyKey, unknown>
+  const sourceRecord = source as Record<PropertyKey, unknown>
+  for (const key of Reflect.ownKeys(sourceRecord)) {
+    if (typeof key === 'string' && isUnsafePropertyName(key)) {
+      continue
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(sourceRecord, key)
+    if (!descriptor?.enumerable) {
+      continue
+    }
+    const sourceValue = Reflect.get(sourceRecord, key)
+    if (!Object.prototype.hasOwnProperty.call(target, key)) {
+      Reflect.set(target, key, cloneValue(sourceValue))
+    } else if (isMergeableObject(target[key]) && isMergeableObject(sourceValue)) {
+      mergeMissing(target[key], sourceValue)
+    }
+  }
+  return destination
+}
+
+function isMergeableObject(value: unknown): value is object {
+  return value !== null && typeof value === 'object'
+}
+
+function isUnsafePropertyName(name: string): boolean {
+  return name === '__proto__' || name === 'prototype' || name === 'constructor'
 }
 
 /** Exposes the mapper and its path and value helpers as a callable CommonJS API. */
